@@ -1,0 +1,13 @@
+1.  CTE -> Common Table Expressions -> It is a result set of a query that can be store in a variable and used in further query
+    Ex. WITH root_folders AS (
+            SELECT *
+            FROM folders
+            WHERE parent_id = 1
+        )
+
+        SELECT *
+        FROM root_folders;
+        In the above command root_folders contains the result of query inside brackets and WITH keyword declares that it is a CTE
+
+2.  Recursive CTE -> Recursive CTE is a CTE that references itself and keeps on referencing until there are no matching records.
+
