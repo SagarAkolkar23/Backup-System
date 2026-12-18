@@ -2,6 +2,7 @@ import argon2 from "argon2"
 import { pool } from "../../../config/db.js";
 import generateAccessToken from "../helpers/generateAccessToken.js";
 
+
 export const register = async (req, res) => {
   const { name, email, password } = req.body;
 
@@ -16,6 +17,7 @@ export const register = async (req, res) => {
 
     await client.query("BEGIN");
 
+    // 1. Create user
     const userResult = await client.query(
       `INSERT INTO users (name, email, password_hash)
        VALUES ($1, $2, $3)
@@ -25,20 +27,32 @@ export const register = async (req, res) => {
 
     const user = userResult.rows[0];
 
-    await client.query(
-      `INSERT INTO storage_accounts (user_id)
-       VALUES ($1)`,
+    // 2. Create user's ROOT folder
+    const rootResult = await client.query(
+      `INSERT INTO items (
+         user_id,
+         created_by,
+         parent_id,
+         name,
+         type
+       )
+       VALUES ($1, $1, NULL, 'ROOT', 'folder')
+       RETURNING id, name, type, created_at`,
       [user.id],
     );
 
-    
+    const rootFolder = rootResult.rows[0];
+
+    // 3. Generate access token
     const accessToken = generateAccessToken(user.id);
 
+    // 4. Commit transaction
     await client.query("COMMIT");
 
     return res.status(201).json({
       message: "Account created successfully",
       user,
+      rootFolder,
       accessToken,
     });
   } catch (error) {
@@ -61,6 +75,7 @@ export const register = async (req, res) => {
     client?.release();
   }
 };
+
 
 export const login = async (req, res) => {
   const { email, password } = req.body;
@@ -113,6 +128,12 @@ export const login = async (req, res) => {
       message: "Something went wrong during login",
     });
   }
+};
+
+export const logout = async (req, res) => {
+  return res.status(200).json({
+    message: "Logged out successfully",
+  });
 };
 
 

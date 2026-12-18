@@ -1,23 +1,39 @@
 import express from "express";
-import { createFolder, getFolders, initializeRootFolder, renameFolder } from "../controller/foldersController";
-import authenticate from "../../../middleware/authenticate";
-import validate from "../../../middleware/validation";
-import { createFolderSchema } from "../validation/createFolderSchema";
-import { updateFolderSchema } from "../validation/updateFolderSchema";
+import {
+  copyFolder,
+  createFolder,
+  getFolders,
+  initializeRootFolder,
+  moveFolder,
+  renameFolder,
+  softDeleteFolder,
+} from "../controller/foldersController.js";
+import authenticate from "../../../middleware/authenticate.js";
+import validate from "../../../middleware/validation.js";
+import { createFolderSchema } from "../validation/createFolderSchema.js";
+import { updateFolderSchema } from "../validation/updateFolderSchema.js";
 
 const router = express.Router();
 
-router.post(
-  "/root/:userId",
-  authenticate,
-  initializeRootFolder,
-);
+router.post("/root/:userId", authenticate, initializeRootFolder);
 
 router.post("/", authenticate, validate(createFolderSchema), createFolder);
 
-router.get("/:parentId?", authenticate, getFolders);
+router.get("/", authenticate, getFolders);
 
-router.patch("/:folderId", authenticate, validate(updateFolderSchema), renameFolder);
+router.get("/:parentId", authenticate, getFolders);
 
+router.patch(
+  "/:folderId",
+  authenticate,
+  validate(updateFolderSchema),
+  renameFolder,
+);
+
+router.patch("/:folderId/move", authenticate, moveFolder);
+
+router.post("/:folderId/copy", authenticate, copyFolder);
+
+router.delete("/:folderId", authenticate, softDeleteFolder);
 
 export default router;

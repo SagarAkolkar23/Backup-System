@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export const updateFolderSchema = z.object({
   name: z
     .string()
