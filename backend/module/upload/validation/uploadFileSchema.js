@@ -1,5 +1,5 @@
 import z from "zod";
-import { MAX_FILE_SIZE } from "../../../constants/s3Configs";
+import { MAX_FILE_SIZE } from "../../../constants/s3Configs.js";
 
 
 
@@ -23,4 +23,12 @@ export const initiateUploadSchema = z
     mimeType: z.string().trim().min(1).max(150).optional(),
   })
   .strict();
+
+export const completeUploadSchema = z
+  .object({
+    uploadSessionId: z.string().uuid("Invalid upload session ID"),
+  })
+  .strict();
+
+export const cancelUploadSchema = completeUploadSchema;
 

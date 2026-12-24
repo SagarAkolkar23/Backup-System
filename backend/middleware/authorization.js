@@ -1,11 +1,12 @@
-import { ROLE_PERMISSIONS } from "../config/permissions";
-import { getFolderAccess } from "../services/permissionService";
+import { ROLE_PERMISSIONS } from "../config/permissions.js";
+import { getFolderAccess } from "../services/permissionService.js";
 
 export const authorize = (requiredPermission, getFolderId) => {
   return async (req, res, next) => {
     try {
       const userId = req.user.id;
-      const folderId = getFolderId(req);
+
+      const folderId = await getFolderId(req);
 
       if (!folderId) {
         return res.status(400).json({
@@ -27,7 +28,7 @@ export const authorize = (requiredPermission, getFolderId) => {
 
       req.folderAccess = access;
 
-      next();
+      return next();
     } catch (error) {
       console.error("Authorization error:", error);
 

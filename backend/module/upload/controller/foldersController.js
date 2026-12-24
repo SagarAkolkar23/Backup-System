@@ -1,4 +1,6 @@
 import { pool } from "../../../config/db.js";
+import { getFolderAccess } from "../../../services/permissionService.js";
+import { getRootFolderS3ItemNames } from "./filesController.js";
 
 export const initializeRootFolder = async (req, res) => {
   try {
@@ -138,10 +140,8 @@ export const getFolders = async (req, res) => {
     const { parentId } = req.params;
     const userId = req.user.id;
 
-    let result;
-
     if (!parentId || parentId === "null") {
-      result = await pool.query(
+      const result = await pool.query(
         `SELECT id, name, parent_id, user_id,
                 created_by, type, created_at, updated_at
          FROM items
@@ -153,25 +153,18 @@ export const getFolders = async (req, res) => {
          LIMIT 1`,
         [userId],
       );
-    } else {
-      const parentFolder = await pool.query(
-        `SELECT id
-         FROM items
-         WHERE id = $1
-           AND user_id = $2
-           AND type = 'folder'
-           AND is_deleted = FALSE`,
-        [parentId, userId],
-      );
 
-      if (parentFolder.rowCount === 0) {
-        return res.status(404).json({
-          success: false,
-          message: "Parent folder not found",
-        });
-      }
+      return res.status(200).json({
+        success: true,
+        data: result.rows,
+        files: [],
+      });
+    }
 
-      result = await pool.query(
+    const { rootFolderId, ownerId } = await getFolderAccess(parentId, userId);
+
+    const [foldersResult, rootS3Files] = await Promise.all([
+      pool.query(
         `SELECT id, name, parent_id, user_id,
                 created_by, type, created_at, updated_at
          FROM items
@@ -180,15 +173,28 @@ export const getFolders = async (req, res) => {
            AND type = 'folder'
            AND is_deleted = FALSE
          ORDER BY name ASC`,
-        [userId, parentId],
-      );
-    }
+        [ownerId, parentId],
+      ),
+      getRootFolderS3ItemNames({ rootFolderId, userId: ownerId }),
+    ]);
+
+    const folderS3Files = rootS3Files.filter(
+      (file) => file.parent_id === parentId,
+    );
 
     return res.status(200).json({
       success: true,
-      data: result.rows,
+      data: foldersResult.rows,
+      files: folderS3Files,
     });
   } catch (error) {
+    if (error.statusCode === 403 || error.statusCode === 404) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
     console.error("Get folders error:", error);
 
     return res.status(500).json({

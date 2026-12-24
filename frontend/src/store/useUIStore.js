@@ -143,6 +143,45 @@ const useUIStore = create((set) => ({
       activeModal: null,
       modalData: null,
     }),
+
+  // Uploads queue
+  uploads: [],
+  uploadPanelOpen: false,
+
+  setUploadPanelOpen: (open) => set({ uploadPanelOpen: open }),
+
+  toggleUploadPanel: () =>
+    set((state) => ({
+      uploadPanelOpen: !state.uploadPanelOpen,
+    })),
+
+  addUpload: (upload) =>
+    set((state) => ({
+      uploads: [upload, ...state.uploads],
+    })),
+
+  updateUpload: (id, patch) =>
+    set((state) => ({
+      uploads: state.uploads.map((item) =>
+        item.id === id ? { ...item, ...patch } : item,
+      ),
+    })),
+
+  removeUpload: (id) =>
+    set((state) => ({
+      uploads: state.uploads.filter((item) => item.id !== id),
+    })),
+
+  clearFinishedUploads: () =>
+    set((state) => ({
+      uploads: state.uploads.filter(
+        (item) =>
+          item.status === "initiating" ||
+          item.status === "uploading" ||
+          item.status === "completing" ||
+          item.status === "cancelling",
+      ),
+    })),
 }));
 
 export default useUIStore;

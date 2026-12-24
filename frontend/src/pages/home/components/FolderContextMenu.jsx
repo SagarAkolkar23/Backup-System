@@ -12,6 +12,7 @@ import {
   useDeleteFolder,
   useMoveFolder,
 } from "../service/folderService";
+import { useUploadManager } from "../service/fileService";
 
 function FolderContextMenu({
   contextMenu,
@@ -31,6 +32,7 @@ function FolderContextMenu({
   const deleteMutation = useDeleteFolder();
   const moveMutation = useMoveFolder();
   const copyMutation = useCopyFolder();
+  const { startUpload } = useUploadManager();
 
   const isBusy =
     deleteMutation.isPending ||
@@ -71,13 +73,19 @@ function FolderContextMenu({
   };
 
   const handleFileChosen = (e) => {
-    const file = e.target.files?.[0];
-    if (!file || !fileUploadTarget) return;
-    onError("");
-    onNotice(
-      `Selected "${file.name}" for folder "${fileUploadTarget.name}". File upload API is ready to be connected.`,
-    );
+    const selectedFiles = Array.from(e.target.files || []);
+    const target = fileUploadTarget;
     setFileUploadTarget(null);
+    if (selectedFiles.length === 0 || !target) return;
+
+    onError("");
+    for (const file of selectedFiles) {
+      startUpload({
+        folderId: target.id,
+        folderName: target.name,
+        file,
+      });
+    }
   };
 
   const handleDelete = async () => {
@@ -181,6 +189,7 @@ function FolderContextMenu({
       <input
         ref={fileInputRef}
         type="file"
+        multiple
         onChange={handleFileChosen}
         className="hidden"
       />

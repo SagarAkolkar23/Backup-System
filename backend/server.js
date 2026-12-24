@@ -1,12 +1,10 @@
-import express from "express"
-import cors from "cors"
-import dotenv from "dotenv"
-import authRouter from "./module/accounts/routes/index.js"
-import uploadRouter from "./module/upload/routes/index.js"
-dotenv.config()
-const app = express()
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import authRouter from "./module/accounts/routes/index.js";
+import uploadRouter from "./module/upload/routes/index.js";
 
-
+const app = express();
 
 app.use(
   cors({
@@ -17,15 +15,15 @@ app.use(
   }),
 );
 
-app.use(express.json())
+app.use(express.json());
 
-const V1Router = express.Router()
-V1Router.use("/auth", authRouter)
-V1Router.use("/", uploadRouter)
+const V1Router = express.Router();
+V1Router.use("/auth", authRouter);
+V1Router.use("/", uploadRouter);
 app.use("/api/v1", V1Router);
 
-const PORT = process.env.PORT
+const PORT = process.env.PORT;
 
 app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server started at http://localhost:${PORT}`)
-})
+  console.log(`Server started at http://localhost:${PORT}`);
+});

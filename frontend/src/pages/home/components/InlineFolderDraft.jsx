@@ -119,6 +119,9 @@ function InlineFolderDraft({ parentId, variant = "details", onCancel, onCreated 
       <td className="hidden px-4 py-2 text-xs text-slate-400 md:table-cell dark:text-slate-500">
         File folder
       </td>
+      <td className="hidden px-4 py-2 text-right text-xs text-slate-400 lg:table-cell dark:text-slate-500">
+        —
+      </td>
     </tr>
   );
 }

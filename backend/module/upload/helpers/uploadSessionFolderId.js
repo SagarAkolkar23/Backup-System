@@ -1,4 +1,4 @@
-import { pool } from "../../../config/db";
+import { pool } from "../../../config/db.js";
 
 export const getUploadSessionFolderId = async (req) => {
   const result = await pool.query(

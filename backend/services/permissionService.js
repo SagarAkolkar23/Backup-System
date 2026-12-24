@@ -1,6 +1,7 @@
+import { pool } from "../config/db.js";
 
 export const getFolderAccess = async (folderId, userId, db) => {
-  const result = await db.query(
+  const result = await pool.query(
     `
         WITH RECURSIVE ancestors AS (
             SELECT
@@ -55,7 +56,7 @@ export const getFolderAccess = async (folderId, userId, db) => {
     };
   }
 
-  const permissionResult = await db.query(
+  const permissionResult = await pool.query(
     `
         SELECT role
         FROM root_folder_permissions

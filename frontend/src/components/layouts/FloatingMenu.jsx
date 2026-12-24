@@ -48,7 +48,7 @@ function FloatingMenu() {
   }, [open]);
 
   return (
-    <div ref={containerRef} className="fixed bottom-6 right-6 z-40">
+    <div ref={containerRef} className="relative">
       {open && (
         <nav
           aria-label="Workspace navigation"

@@ -1,7 +1,8 @@
 import { useMemo } from "react";
-import { Folder, FolderOpen } from "lucide-react";
+import { FileText, Folder, FolderOpen } from "lucide-react";
 import useAuthStore from "../../../store/useAuthStore";
-import { useRootFolder, useSubfolders } from "../service/folderService";
+import { useFolderContents, useRootFolder } from "../service/folderService";
+import { useDownloadFile } from "../service/fileService";
 import InlineFolderDraft from "./InlineFolderDraft";
 
 function formatDate(value) {
@@ -15,6 +16,28 @@ function formatDate(value) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function formatSize(bytes) {
+  const num = Number(bytes);
+  if (!Number.isFinite(num) || num <= 0) return "—";
+  if (num < 1024) return `${num} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = num / 1024;
+  let idx = 0;
+  while (value >= 1024 && idx < units.length - 1) {
+    value /= 1024;
+    idx += 1;
+  }
+  return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[idx]}`;
+}
+
+function formatFileType(fileName) {
+  const parts = fileName?.split(".") || [];
+  if (parts.length > 1) {
+    return `${parts[parts.length - 1].toUpperCase()} File`;
+  }
+  return "File";
 }
 
 function FolderContent({
@@ -37,34 +60,54 @@ function FolderContent({
     currentTrail.length > 0 ? currentTrail : rootFolder ? [rootFolder] : [];
   const currentFolder = effectiveTrail[effectiveTrail.length - 1] || null;
 
-  const subfoldersQuery = useSubfolders(currentFolder?.id);
+  const contentsQuery = useFolderContents(currentFolder?.id);
+  const downloadMutation = useDownloadFile();
 
   const filteredSubfolders = useMemo(() => {
-    const list = subfoldersQuery.data || [];
+    const list = contentsQuery.data?.folders || [];
     if (!filterText.trim()) return list;
     const query = filterText.trim().toLowerCase();
     return list.filter((folder) => folder.name.toLowerCase().includes(query));
-  }, [subfoldersQuery.data, filterText]);
+  }, [contentsQuery.data, filterText]);
 
+  const filteredFiles = useMemo(() => {
+    const list = contentsQuery.data?.files || [];
+    if (!filterText.trim()) return list;
+    const query = filterText.trim().toLowerCase();
+    return list.filter((file) => file.name.toLowerCase().includes(query));
+  }, [contentsQuery.data, filterText]);
+
+  const totalItems = filteredSubfolders.length + filteredFiles.length;
   const isDraftOpenInCurrent =
     Boolean(currentFolder?.id) && draftParentId === currentFolder?.id;
 
   const activeError =
     actionError ||
     rootQuery.error?.response?.data?.message ||
-    subfoldersQuery.error?.response?.data?.message ||
+    contentsQuery.error?.response?.data?.message ||
     (rootQuery.isError ? "Unable to load root folder." : "") ||
-    (subfoldersQuery.isError ? "Failed to load subfolders." : "");
+    (contentsQuery.isError ? "Failed to load folder contents." : "");
 
-  const isLoadingView =
-    subfoldersQuery.isLoading || subfoldersQuery.isFetching;
+  const isLoadingView = contentsQuery.isLoading || contentsQuery.isFetching;
 
   const handleRetry = () => {
     if (!currentFolder) {
       rootQuery.refetch();
       return;
     }
-    subfoldersQuery.refetch();
+    contentsQuery.refetch();
+  };
+
+  const handleFileDownload = async (file) => {
+    if (downloadMutation.isPending) return;
+    try {
+      const result = await downloadMutation.mutateAsync(file.id);
+      if (result?.downloadUrl) {
+        window.open(result.downloadUrl, "_blank", "noopener,noreferrer");
+      }
+    } catch {
+      // Download failure is non-fatal; user can retry.
+    }
   };
 
   return (
@@ -105,23 +148,21 @@ function FolderContent({
             Initialize Root Folder
           </button>
         </div>
-      ) : isLoadingView &&
-        filteredSubfolders.length === 0 &&
-        !isDraftOpenInCurrent ? (
+      ) : isLoadingView && totalItems === 0 && !isDraftOpenInCurrent ? (
         <div className="flex h-full items-center justify-center text-sm text-slate-500 dark:text-slate-400">
-          Loading subfolders...
+          Loading folder contents...
         </div>
-      ) : filteredSubfolders.length === 0 && !isDraftOpenInCurrent ? (
+      ) : totalItems === 0 && !isDraftOpenInCurrent ? (
         <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
           <FolderOpen size={40} className="fill-amber-100 text-amber-400" />
           <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
             {filterText.trim()
-              ? "No folders match your filter."
+              ? "No items match your filter."
               : "This folder is empty."}
           </p>
           {!filterText.trim() && (
             <p className="text-xs text-slate-400 dark:text-slate-500">
-              Right-click anywhere to create a subfolder.
+              Right-click anywhere to create a folder or upload a file.
             </p>
           )}
         </div>
@@ -135,6 +176,9 @@ function FolderContent({
               </th>
               <th className="hidden px-4 py-2.5 font-medium md:table-cell">
                 Type
+              </th>
+              <th className="hidden px-4 py-2.5 text-right font-medium lg:table-cell">
+                Size
               </th>
             </tr>
           </thead>
@@ -178,9 +222,42 @@ function FolderContent({
                   <td className="hidden px-4 py-2.5 text-xs text-slate-500 md:table-cell dark:text-slate-400">
                     File folder
                   </td>
+                  <td className="hidden px-4 py-2.5 text-right text-xs text-slate-500 lg:table-cell dark:text-slate-400">
+                    —
+                  </td>
                 </tr>
               );
             })}
+
+            {filteredFiles.map((file) => (
+              <tr
+                key={file.id}
+                onClick={() => handleFileDownload(file)}
+                className="cursor-pointer transition-colors hover:bg-blue-50/70 dark:hover:bg-slate-800/70"
+                title="Click to download"
+              >
+                <td className="px-4 py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <FileText
+                      size={18}
+                      className="shrink-0 text-blue-600 dark:text-blue-400"
+                    />
+                    <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                      {file.name}
+                    </span>
+                  </div>
+                </td>
+                <td className="hidden px-4 py-2.5 text-xs text-slate-500 sm:table-cell dark:text-slate-400">
+                  {formatDate(file.updated_at || file.created_at)}
+                </td>
+                <td className="hidden px-4 py-2.5 text-xs text-slate-500 md:table-cell dark:text-slate-400">
+                  {formatFileType(file.name)}
+                </td>
+                <td className="hidden px-4 py-2.5 text-right text-xs text-slate-500 lg:table-cell dark:text-slate-400">
+                  {formatSize(file.size)}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       ) : (
@@ -218,6 +295,24 @@ function FolderContent({
               </button>
             );
           })}
+
+          {filteredFiles.map((file) => (
+            <button
+              key={file.id}
+              type="button"
+              onClick={() => handleFileDownload(file)}
+              title="Click to download"
+              className="flex flex-col items-center gap-2 rounded-xl border border-transparent p-3 text-center transition-colors hover:border-blue-200 hover:bg-blue-50/70 dark:hover:border-slate-700 dark:hover:bg-slate-800/70"
+            >
+              <FileText
+                size={44}
+                className="text-blue-600 dark:text-blue-400"
+              />
+              <span className="w-full truncate text-xs font-medium text-slate-800 dark:text-slate-200">
+                {file.name}
+              </span>
+            </button>
+          ))}
         </div>
       )}
     </section>

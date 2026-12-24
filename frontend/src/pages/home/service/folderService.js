@@ -12,9 +12,17 @@ export async function initializeRootFolder(userId) {
   return data?.data || null;
 }
 
-export async function getSubfolders(parentId) {
+export async function getFolderContents(parentId) {
   const { data } = await axiosInstance.get(`/folder/${parentId}`);
-  return data?.data || [];
+  return {
+    folders: data?.data || [],
+    files: data?.files || [],
+  };
+}
+
+export async function getSubfolders(parentId) {
+  const contents = await getFolderContents(parentId);
+  return contents.folders;
 }
 
 export async function createFolder({ name, parentId }) {
@@ -55,10 +63,20 @@ export function useRootFolder(userId) {
   });
 }
 
+export function useFolderContents(folderId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: queryKeys.folders.contents(folderId),
+    queryFn: () => getFolderContents(folderId),
+    enabled: Boolean(folderId) && enabled,
+    staleTime: 0,
+  });
+}
+
 export function useSubfolders(folderId, { enabled = true } = {}) {
   return useQuery({
     queryKey: queryKeys.folders.contents(folderId),
-    queryFn: () => getSubfolders(folderId),
+    queryFn: () => getFolderContents(folderId),
+    select: (res) => res.folders,
     enabled: Boolean(folderId) && enabled,
     staleTime: 0,
   });

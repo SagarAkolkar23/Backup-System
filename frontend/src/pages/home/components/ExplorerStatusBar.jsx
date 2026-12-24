@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import useAuthStore from "../../../store/useAuthStore";
-import { useRootFolder, useSubfolders } from "../service/folderService";
+import { useFolderContents, useRootFolder } from "../service/folderService";
 
 function ExplorerStatusBar({ currentTrail, filterText }) {
   const user = useAuthStore((state) => state.user);
@@ -10,15 +10,21 @@ function ExplorerStatusBar({ currentTrail, filterText }) {
     currentTrail.length > 0 ? currentTrail : rootFolder ? [rootFolder] : [];
   const currentFolder = effectiveTrail[effectiveTrail.length - 1] || null;
 
-  const { data: subfolders } = useSubfolders(currentFolder?.id);
+  const { data: contents } = useFolderContents(currentFolder?.id);
 
   const count = useMemo(() => {
-    const list = subfolders || [];
-    if (!filterText.trim()) return list.length;
+    const folderList = contents?.folders || [];
+    const fileList = contents?.files || [];
+    if (!filterText.trim()) return folderList.length + fileList.length;
     const query = filterText.trim().toLowerCase();
-    return list.filter((folder) => folder.name.toLowerCase().includes(query))
-      .length;
-  }, [subfolders, filterText]);
+    const matchingFolders = folderList.filter((folder) =>
+      folder.name.toLowerCase().includes(query),
+    ).length;
+    const matchingFiles = fileList.filter((file) =>
+      file.name.toLowerCase().includes(query),
+    ).length;
+    return matchingFolders + matchingFiles;
+  }, [contents, filterText]);
 
   return (
     <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-1.5 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">

@@ -1,12 +1,23 @@
 import {
   AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  ListPartsCommand,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import s3Client from "../config/s3";
+import s3Client from "../config/s3.js";
 
-const BUCKET = process.env.AWS_S3_BUCKET;
+function getBucket() {
+  const bucket = process.env.AWS_S3_BUCKET;
+  if (!bucket) {
+    throw new Error("AWS_S3_BUCKET is not configured");
+  }
+  return bucket;
+}
 
 export const createMultipartUpload = async ({
   key,
@@ -15,7 +26,7 @@ export const createMultipartUpload = async ({
   ownerId,
 }) => {
   const command = new CreateMultipartUploadCommand({
-    Bucket: BUCKET,
+    Bucket: getBucket(),
     Key: key,
     ContentType: mimeType || "application/octet-stream",
     Metadata: {
@@ -31,7 +42,7 @@ export const createMultipartUpload = async ({
 
 export const abortMultipartUpload = async ({ key, uploadId }) => {
   const command = new AbortMultipartUploadCommand({
-    Bucket: BUCKET,
+    Bucket: getBucket(),
     Key: key,
     UploadId: uploadId,
   });
@@ -41,32 +52,26 @@ export const abortMultipartUpload = async ({ key, uploadId }) => {
 
 export const getSignedPartUrl = async ({ key, uploadId, partNumber }) => {
   const command = new UploadPartCommand({
-    Bucket: BUCKET,
+    Bucket: getBucket(),
     Key: key,
     UploadId: uploadId,
     PartNumber: partNumber,
   });
 
-  return getSignedUrl(s3, command, {
+  return getSignedUrl(s3Client, command, {
     expiresIn: 900,
   });
 };
 
-import {
-  ListPartsCommand,
-  CompleteMultipartUploadCommand,
-  HeadObjectCommand,
-  GetObjectCommand,
-} from "@aws-sdk/client-s3";
-
 export const listAllUploadedParts = async ({ key, uploadId }) => {
+  const bucket = getBucket();
   const parts = [];
   let partNumberMarker;
 
   do {
-    const result = await s3.send(
+    const result = await s3Client.send(
       new ListPartsCommand({
-        Bucket: BUCKET,
+        Bucket: bucket,
         Key: key,
         UploadId: uploadId,
         PartNumberMarker: partNumberMarker,
@@ -84,9 +89,9 @@ export const listAllUploadedParts = async ({ key, uploadId }) => {
 };
 
 export const completeMultipartUpload = async ({ key, uploadId, parts }) => {
-  return s3.send(
+  return s3Client.send(
     new CompleteMultipartUploadCommand({
-      Bucket: BUCKET,
+      Bucket: getBucket(),
       Key: key,
       UploadId: uploadId,
       MultipartUpload: {
@@ -97,9 +102,9 @@ export const completeMultipartUpload = async ({ key, uploadId, parts }) => {
 };
 
 export const getObjectMetadata = async (key) => {
-  return s3.send(
+  return s3Client.send(
     new HeadObjectCommand({
-      Bucket: BUCKET,
+      Bucket: getBucket(),
       Key: key,
     }),
   );
@@ -107,13 +112,36 @@ export const getObjectMetadata = async (key) => {
 
 export const getSignedDownloadUrl = async ({ key, fileName, mimeType }) => {
   const command = new GetObjectCommand({
-    Bucket: BUCKET,
+    Bucket: getBucket(),
     Key: key,
     ResponseContentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
     ResponseContentType: mimeType || "application/octet-stream",
   });
 
-  return getSignedUrl(s3, command, {
+  return getSignedUrl(s3Client, command, {
     expiresIn: 300, // 5 minutes
   });
+};
+
+export const listS3ObjectsByPrefix = async (prefix) => {
+  const bucket = getBucket();
+  const objects = [];
+  let continuationToken;
+
+  do {
+    const result = await s3Client.send(
+      new ListObjectsV2Command({
+        Bucket: bucket,
+        Prefix: prefix,
+        ContinuationToken: continuationToken,
+      }),
+    );
+
+    objects.push(...(result.Contents || []));
+    continuationToken = result.IsTruncated
+      ? result.NextContinuationToken
+      : undefined;
+  } while (continuationToken !== undefined);
+
+  return objects;
 };

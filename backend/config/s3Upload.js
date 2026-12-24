@@ -1,4 +1,4 @@
-import { DEFAULT_PART_SIZE, MAX_PARTS, MIB } from "../constants/s3Configs"
+import { DEFAULT_PART_SIZE, MAX_PARTS, MIB } from "../constants/s3Configs.js"
 
 export const getUploadConfig = (fileSize) => {
   const partSize =

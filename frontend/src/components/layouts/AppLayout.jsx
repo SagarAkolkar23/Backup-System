@@ -1,6 +1,7 @@
 import { Outlet } from "react-router-dom";
 import TopAppBar from "./TopAppBar";
 import FloatingMenu from "./FloatingMenu";
+import FloatingUploadStatus from "./FloatingUploadStatus";
 
 function AppLayout() {
   return (
@@ -11,7 +12,10 @@ function AppLayout() {
         <Outlet />
       </main>
 
-      <FloatingMenu />
+      <div className="fixed bottom-6 right-6 z-40 flex items-center gap-3">
+        <FloatingUploadStatus />
+        <FloatingMenu />
+      </div>
     </div>
   );
 }
